@@ -83,11 +83,12 @@ class OrderDatabaseTest {
         }
     }
 
-    @Test
-    void updatesOrderStatusWithoutChangingTotal() throws SQLException {
+    @ParameterizedTest
+    @ValueSource(strings = {"PAID", "CANCELLED"})
+    void updatesOrderStatusWithoutChangingTotal(String status) throws SQLException {
         long orderId = fixture.createOrder(customerId, data.total(), "NEW");
         try (PreparedStatement update = connection.prepareStatement("UPDATE orders SET status = ? WHERE id = ?")) {
-            update.setString(1, "PAID");
+            update.setString(1, status);
             update.setLong(2, orderId);
             assertEquals(1, update.executeUpdate());
         }
@@ -95,7 +96,7 @@ class OrderDatabaseTest {
             query.setLong(1, orderId);
             try (ResultSet result = query.executeQuery()) {
                 assertTrue(result.next());
-                assertEquals("PAID", result.getString("status"));
+                assertEquals(status, result.getString("status"));
                 assertEquals(data.total(), result.getBigDecimal("total"));
             }
         }
