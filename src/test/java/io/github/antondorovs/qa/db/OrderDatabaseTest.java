@@ -195,6 +195,29 @@ class OrderDatabaseTest {
         assertEquals("23514", error.getSQLState());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"0.01", "99999999.99"})
+    void preservesOrderTotalsAtNumericBoundaries(String amount) throws SQLException {
+        BigDecimal total = new BigDecimal(amount);
+        long orderId = fixture.createOrder(customerId, total, "NEW");
+
+        try (PreparedStatement query = connection.prepareStatement("SELECT total FROM orders WHERE id = ?")) {
+            query.setLong(1, orderId);
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(total, result.getBigDecimal("total"));
+                assertFalse(result.next());
+            }
+        }
+    }
+
+    @Test
+    void rejectsOrderTotalExceedingNumericPrecision() {
+        SQLException error = assertThrows(SQLException.class,
+                () -> fixture.createOrder(customerId, new BigDecimal("100000000.00"), "NEW"));
+        assertEquals("22003", error.getSQLState());
+    }
+
     @Test
     void rejectsUnknownOrderStatus() {
         SQLException error = assertThrows(SQLException.class,
