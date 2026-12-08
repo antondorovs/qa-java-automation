@@ -219,6 +219,20 @@ class OrderDatabaseTest {
     }
 
     @Test
+    void rejectsOrderWithoutTotal() {
+        SQLException error = assertThrows(SQLException.class,
+                () -> fixture.createOrder(customerId, null, "NEW"));
+        assertEquals("23502", error.getSQLState());
+    }
+
+    @Test
+    void rejectsOrderWithoutStatus() {
+        SQLException error = assertThrows(SQLException.class,
+                () -> fixture.createOrder(customerId, data.total(), null));
+        assertEquals("23502", error.getSQLState());
+    }
+
+    @Test
     void rejectsUnknownOrderStatus() {
         SQLException error = assertThrows(SQLException.class,
                 () -> fixture.createOrder(customerId, data.total(), "UNKNOWN"));
