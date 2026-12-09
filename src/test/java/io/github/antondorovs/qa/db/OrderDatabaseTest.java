@@ -162,6 +162,35 @@ class OrderDatabaseTest {
     }
 
     @Test
+    void preservesOrderWhenCustomerReassignmentIsRejected() throws SQLException {
+        long orderId = fixture.createOrder(customerId, data.total(), "NEW");
+        Savepoint beforeUpdate = connection.setSavepoint();
+
+        SQLException error = assertThrows(SQLException.class, () -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE orders SET customer_id = ?, total = ? WHERE id = ?")) {
+                update.setLong(1, -1);
+                update.setBigDecimal(2, data.total().add(new BigDecimal("10.00")));
+                update.setLong(3, orderId);
+                update.executeUpdate();
+            }
+        });
+        assertEquals("23503", error.getSQLState());
+        connection.rollback(beforeUpdate);
+
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT customer_id, total FROM orders WHERE id = ?")) {
+            query.setLong(1, orderId);
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next(), "Rejected reassignment must preserve the order");
+                assertEquals(customerId, result.getLong("customer_id"));
+                assertEquals(data.total(), result.getBigDecimal("total"));
+                assertFalse(result.next());
+            }
+        }
+    }
+
+    @Test
     void preservesOrderWhenCustomerDeletionIsRejected() throws SQLException {
         long orderId = fixture.createOrder(customerId, data.total(), "NEW");
         Savepoint beforeDelete = connection.setSavepoint();
