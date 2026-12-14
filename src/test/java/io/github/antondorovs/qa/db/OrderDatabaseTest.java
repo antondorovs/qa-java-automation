@@ -103,7 +103,7 @@ class OrderDatabaseTest {
     }
 
     @Test
-    void deletesOrder() throws SQLException {
+    void deletesOrderWithoutDeletingCustomer() throws SQLException {
         long orderId = fixture.createOrder(customerId, data.total(), "NEW");
         try (PreparedStatement delete = connection.prepareStatement("DELETE FROM orders WHERE id = ?")) {
             delete.setLong(1, orderId);
@@ -112,6 +112,16 @@ class OrderDatabaseTest {
         try (PreparedStatement query = connection.prepareStatement("SELECT id FROM orders WHERE id = ?")) {
             query.setLong(1, orderId);
             try (ResultSet result = query.executeQuery()) {
+                assertFalse(result.next());
+            }
+        }
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT name, email FROM customers WHERE id = ?")) {
+            query.setLong(1, customerId);
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next(), "Deleting an order must preserve its customer");
+                assertEquals(data.customerName(), result.getString("name"));
+                assertEquals(data.customerEmail(), result.getString("email"));
                 assertFalse(result.next());
             }
         }
